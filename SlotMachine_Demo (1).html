@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🎰 Slot Machine — Shashank</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --gold: #FFD700;
+    --gold2: #FFA500;
+    --purple: #1a0a3a;
+    --purple2: #2d1260;
+    --blue: #1e3a8a;
+    --neon: #00f5ff;
+    --win: #00ff88;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body {
+    background: radial-gradient(ellipse at center, #0d0030 0%, #000 100%);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Orbitron', monospace;
+    overflow: hidden;
+  }
+  /* Stars background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: 
+      radial-gradient(1px 1px at 10% 20%, white 0%, transparent 100%),
+      radial-gradient(1px 1px at 30% 50%, white 0%, transparent 100%),
+      radial-gradient(1px 1px at 60% 10%, white 0%, transparent 100%),
+      radial-gradient(1px 1px at 80% 70%, white 0%, transparent 100%),
+      radial-gradient(1px 1px at 50% 85%, white 0%, transparent 100%),
+      radial-gradient(1px 1px at 90% 30%, white 0%, transparent 100%),
+      radial-gradient(2px 2px at 20% 90%, rgba(255,215,0,0.5) 0%, transparent 100%),
+      radial-gradient(2px 2px at 75% 45%, rgba(255,215,0,0.5) 0%, transparent 100%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .game-wrap {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+  }
+
+  /* Header */
+  .title {
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 2rem;
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--gold2), 0 0 40px var(--gold);
+    letter-spacing: 4px;
+    animation: titleGlow 2s ease-in-out infinite alternate;
+  }
+  @keyframes titleGlow {
+    from { text-shadow: 0 0 10px var(--gold2), 0 0 20px var(--gold); }
+    to   { text-shadow: 0 0 20px var(--gold2), 0 0 60px var(--gold), 0 0 80px #ff8c00; }
+  }
+
+  /* Machine body */
+  .machine-body {
+    position: relative;
+    width: 520px;
+    background: linear-gradient(160deg, #1a0060 0%, #0d0030 60%, #1a0060 100%);
+    border: 3px solid var(--gold);
+    border-radius: 24px;
+    padding: 24px;
+    box-shadow: 0 0 40px rgba(255,215,0,0.3), 0 0 80px rgba(100,0,200,0.4), inset 0 0 30px rgba(0,0,0,0.5);
+  }
+
+  /* Balance & bet row */
+  .stats-row {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 18px;
+  }
+  .stat-box {
+    background: rgba(0,0,0,0.5);
+    border: 1px solid var(--gold);
+    border-radius: 8px;
+    padding: 8px 16px;
+    text-align: center;
+    min-width: 140px;
+  }
+  .stat-label {
+    font-size: 0.55rem;
+    color: var(--gold2);
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    margin-bottom: 4px;
+  }
+  .stat-value {
+    font-size: 1.4rem;
+    font-weight: 700;
+    color: #fff;
+  }
+  .stat-value.coins {
+    color: var(--gold);
+  }
+
+  /* Reels container */
+  .reels-outer {
+    background: rgba(0,0,0,0.6);
+    border: 2px solid rgba(255,215,0,0.4);
+    border-radius: 12px;
+    padding: 16px;
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+  }
+  /* Win line marker */
+  .reels-outer::before {
+    content: '';
+    position: absolute;
+    left: 0; right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--gold), transparent);
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  /* Single reel */
+  .reel-wrapper {
+    width: 120px;
+    height: 150px;
+    overflow: hidden;
+    border-radius: 8px;
+    background: rgba(0,0,100,0.3);
+    border: 1px solid rgba(255,255,255,0.1);
+    position: relative;
+  }
+  .reel-track {
+    position: absolute;
+    top: 0; left: 0; width: 100%;
+    display: flex;
+    flex-direction: column;
+    transition: none;
+  }
+  .symbol-cell {
+    width: 120px;
+    height: 150px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 60px;
+    flex-shrink: 0;
+  }
+  .symbol-cell img {
+    width: 90px;
+    height: 90px;
+    object-fit: contain;
+    filter: drop-shadow(0 2px 4px rgba(0,0,0,0.5));
+  }
+  /* WILD symbol style */
+  .symbol-cell.wild {
+    background: radial-gradient(circle, rgba(255,215,0,0.2) 0%, transparent 70%);
+  }
+
+  /* Reel spinning animation */
+  .reel-track.spinning {
+    animation: reelSpin 0.08s linear infinite;
+  }
+  @keyframes reelSpin {
+    from { transform: translateY(0); }
+    to   { transform: translateY(-150px); }
+  }
+  .reel-track.stopping {
+    animation: none;
+    transition: transform 0.6s cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  /* Win highlight */
+  .reel-wrapper.win-flash {
+    animation: winFlash 0.4s ease-in-out 4;
+  }
+  @keyframes winFlash {
+    0%, 100% { box-shadow: none; border-color: rgba(255,255,255,0.1); }
+    50% { box-shadow: 0 0 20px var(--win), inset 0 0 10px rgba(0,255,136,0.3); border-color: var(--win); }
+  }
+
+  /* Controls */
+  .controls-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    margin-top: 18px;
+  }
+  .bet-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .bet-btn {
+    width: 38px; height: 38px;
+    border-radius: 50%;
+    border: 2px solid var(--gold);
+    background: rgba(255,215,0,0.1);
+    color: var(--gold);
+    font-size: 1.2rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .bet-btn:hover { background: rgba(255,215,0,0.25); transform: scale(1.1); }
+  .bet-display {
+    font-size: 0.9rem;
+    color: #fff;
+    min-width: 80px;
+    text-align: center;
+  }
+  .spin-btn {
+    padding: 14px 40px;
+    font-family: 'Orbitron', monospace;
+    font-weight: 900;
+    font-size: 1rem;
+    letter-spacing: 3px;
+    color: #000;
+    background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%);
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    box-shadow: 0 4px 20px rgba(255,165,0,0.6);
+    transition: all 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .spin-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%; width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.4), transparent);
+    transition: left 0.4s;
+  }
+  .spin-btn:hover::before { left: 100%; }
+  .spin-btn:hover { transform: translateY(-2px); box-shadow: 0 8px 30px rgba(255,165,0,0.8); }
+  .spin-btn:active { transform: translateY(1px) scale(0.97); }
+  .spin-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+  /* Message bar */
+  .message-bar {
+    text-align: center;
+    font-size: 0.8rem;
+    color: #aaa;
+    letter-spacing: 2px;
+    min-height: 24px;
+    margin-top: 12px;
+    transition: color 0.3s;
+  }
+  .message-bar.win  { color: var(--win); font-weight: 700; font-size: 1rem; animation: msgPop 0.4s; }
+  .message-bar.lose { color: #ff4444; }
+  @keyframes msgPop {
+    0% { transform: scale(0.8); opacity: 0; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+
+  /* Payout table */
+  .payout-table {
+    background: rgba(0,0,0,0.7);
+    border: 1px solid rgba(255,215,0,0.3);
+    border-radius: 10px;
+    padding: 12px 20px;
+    margin-top: 4px;
+    width: 100%;
+  }
+  .payout-table h3 {
+    font-size: 0.6rem;
+    color: var(--gold);
+    letter-spacing: 3px;
+    text-align: center;
+    margin-bottom: 10px;
+  }
+  .payout-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 5px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.05);
+    font-size: 0.65rem;
+  }
+  .payout-row:last-child { border-bottom: none; }
+  .payout-sym { display: flex; align-items: center; gap: 8px; color: #ccc; }
+  .payout-sym img { width: 28px; height: 28px; object-fit: contain; }
+  .payout-multi { color: var(--gold); font-weight: 700; font-size: 0.9rem; }
+
+  /* Win popup overlay */
+  .win-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.7);
+    z-index: 100;
+    align-items: center;
+    justify-content: center;
+    animation: fadeIn 0.3s;
+  }
+  .win-overlay.show { display: flex; }
+  @keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+  .win-card {
+    background: linear-gradient(135deg, #1a0060, #0d0030);
+    border: 3px solid var(--gold);
+    border-radius: 20px;
+    padding: 40px 60px;
+    text-align: center;
+    box-shadow: 0 0 60px rgba(255,215,0,0.5);
+    animation: popIn 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  @keyframes popIn {
+    from { transform: scale(0.5); opacity: 0; }
+    to   { transform: scale(1); opacity: 1; }
+  }
+  .win-card h2 {
+    font-size: 2rem;
+    color: var(--gold);
+    text-shadow: 0 0 20px var(--gold);
+    margin-bottom: 12px;
+  }
+  .win-card .win-amount {
+    font-size: 3rem;
+    font-weight: 900;
+    color: var(--win);
+    text-shadow: 0 0 20px var(--win);
+    margin-bottom: 20px;
+  }
+  .close-btn {
+    padding: 10px 30px;
+    background: var(--gold);
+    color: #000;
+    border: none;
+    border-radius: 8px;
+    font-family: 'Orbitron', monospace;
+    font-weight: 700;
+    font-size: 0.8rem;
+    cursor: pointer;
+    transition: transform 0.15s;
+  }
+  .close-btn:hover { transform: scale(1.05); }
+
+  /* Confetti particles */
+  .confetti-container {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: 99;
+    overflow: hidden;
+  }
+  .confetti-piece {
+    position: absolute;
+    width: 10px;
+    height: 10px;
+    border-radius: 2px;
+    animation: confettiFall linear forwards;
+  }
+  @keyframes confettiFall {
+    0%   { transform: translateY(-20px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(110vh) rotate(720deg); opacity: 0; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Confetti container -->
+<div class="confetti-container" id="confetti"></div>
+
+<!-- Win overlay popup -->
+<div class="win-overlay" id="winOverlay">
+  <div class="win-card">
+    <h2>🎉 YOU WIN!</h2>
+    <div class="win-amount" id="winAmountText">+0 COINS</div>
+    <button class="close-btn" onclick="closeWinPopup()">COLLECT</button>
+  </div>
+</div>
+
+<div class="game-wrap">
+  <div class="title">🎰 JACKPOT SLOTS</div>
+
+  <div class="machine-body">
+    <!-- Balance & Bet -->
+    <div class="stats-row">
+      <div class="stat-box">
+        <div class="stat-label">Balance</div>
+        <div class="stat-value coins" id="balanceDisplay">1000</div>
+      </div>
+      <div class="stat-box">
+        <div class="stat-label">Last Win</div>
+        <div class="stat-value" id="lastWinDisplay" style="color:var(--win)">—</div>
+      </div>
+    </div>
+
+    <!-- Reels -->
+    <div class="reels-outer">
+      <div class="reel-wrapper" id="reel0">
+        <div class="reel-track" id="track0"></div>
+      </div>
+      <div class="reel-wrapper" id="reel1">
+        <div class="reel-track" id="track1"></div>
+      </div>
+      <div class="reel-wrapper" id="reel2">
+        <div class="reel-track" id="track2"></div>
+      </div>
+    </div>
+
+    <!-- Controls -->
+    <div class="controls-row">
+      <div class="bet-group">
+        <button class="bet-btn" id="betDown" onclick="changeBet(-10)">−</button>
+        <div class="bet-display">BET: <span id="betDisplay">10</span></div>
+        <button class="bet-btn" id="betUp" onclick="changeBet(10)">+</button>
+      </div>
+      <button class="spin-btn" id="spinBtn" onclick="spin()">SPIN</button>
+    </div>
+
+    <!-- Message -->
+    <div class="message-bar" id="msgBar">Press SPIN to play!</div>
+
+    <!-- Payout table -->
+    <div class="payout-table">
+      <h3>★ PAYOUT TABLE ★</h3>
+      <div class="payout-row">
+        <div class="payout-sym"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjM1MwojgAAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAPrSURBVHja7Z29ahtBFIVHQSS4SxsMKiQUUCuRygan0ROkCIQUITEpAsFtHkFFmmBQYWKRQo0KP4GaBOQqRK0gwi4EQq06IzVKEa2YHc3+79y5qzmn8drS7s7e794zd39YCwFBEARBEOSiSnlv8OzkcpNk379uPwOAheDvQUix7kEANgagNzwP/N779ncrx8kRRtlU8Ge1pqhXJ77vTO8bonI3DtxGGLQk0gDebMeYCk7M6kwFuZw3UTn4x5/e+j/s9sUqJOizWnO3rMIL0/S+4d+mBDlGtYXBSaKNEKJ0dnKZCELZVGntBX/7t5+1pi9AXtDr1Yl4+VVepxV/X9LyvNsXon20g9ILqbgkVmjKUo0A+J+9reDP2kfS7/7g6cAFad7tB4L3oMylfanVEgZHlZwocS2VDECeHYwuqFnWV4EeK5WiszBd0tSr3rZau33Uq5M9S7XSBXkA1MlXPfiswTVhi1lBr4YPsgUlnojLJg/YdsCDxqMDEVU57NvQIilOYoTNR3kmlpMAOFXwIzMdEEQGwMA1HADIcgYMWbYgCAAAwBVFnUEDgGsVgBaUGIDrLWjlbpz57l4uFeBiC6pchBMi5R0xzAH5TL6p7zkDgCXr8ZTpYtzf36Pt0nme2cR6Yl8NH8Tp03d72b9YD+gBZAm2dyuvEnXA25+6W4I2rKeisZ60wScD4N07lQevZFGkRsvxDojukRcq60k6blIAOjvxAp914PL6o+V4B4LKtvK2ntwBBD0dEBH4WAfx7PHrjW6bXlXobOuJ8jQEN+vxbSit1MDE3V+WgUftc7T8kbtFmcr+zG3oYj0oJQh8abEeZB70Yj0oBe3XRPCDev48gp+5AmxLrgYTwTed/YU+EaMIvunsLywAiuCbajsLD4Aq+BTZXzgAVMGnyv5CAaAMPlX2FwaALviHokJZkBx8k9lPZT+5XoqgyP4ImzAlY/ZTCACeOjcXxq+CTu8bYnZ1Ld4QZT97ALrsJ8x849lfmDmgc3MhKh8/iENUuUjZT2E/X159A4Cg7D80+2FrQSnuM+A8AN5/IABsZb8N/2ddAZazn8T/2QFwyftZV4AL3s8OgM3st+X/LCuAQfaT+T8bAC56P8sKcMn7C3EiBgAO2I/NCZhVBTCxH9IJGBbkugW53P2wqgAXux9YEABAzgOw3YJaBcBwAiZvQVlUgMsTMOYAAIAAAAAAAB2QqxXgegckBLNnQynegEL8fClPAM9fnLIJjjqWxe3AvQqw8e4fLpXAAgA3W0AFOAQd5wEAQJ+NnCyPTRvq6jxgHcDs6honYrbU6/xxfg6w9soyZm9ex3/3hiAIgiAIglzSP9j58CV778xtAAAAAElFTkSuQmCC" alt="7"> Triple 7s</div>
+        <div class="payout-multi">×10</div>
+      </div>
+      <div class="payout-row">
+        <div class="payout-sym"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjQgEZZRrAAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAP6SURBVHja7Vs9axtBEB2Jw3VAlRshYhJwJewjjSKUwugHhBRugyLSBbVuUqVRa9IFxaRVYfIDRIoEOU2wQypDjE1Qo8rg2o3TZOW7y+lud293Z096r7KxdmdmZ+dr5VchInr29P0dAc7x9eRNpYpj4EUQ/eVo0seJOECvO0p3ABHR4bvPOCGLGLx9vjwCVBYWgY6TZeXn7c1tRxJVrltg8iCi+PXtulR2GHdArzuK5ThXt9GWHTK2FHGElQhodmrSTjDtKJONRLNTU7JFJ/qspaBmp8YWBabTkKwtOs73Yg7IOjCf05QJ56/kIFameSYgIvr9Y/rvV/eK97oj6RBXvYk29jVhy/15K8wBPgwtPkeR7kUKOBVXVVp0IzIyjiZ9Z1N9kSiO1YDpl5/epx6VNS6GMlU7kmdc9TXEk+nHVq0oOogVLfiBrueWKjQ8vTfiIMz8bNhq0On3P8ryet1R7t5CfnJ/lSgXDs9bk2WHMQe093akHSAUl1nT3ttJzdXJtVHHNjs1LX1U7VBZk5TDFgE6NzVsNWIGhK3Gf/Kitznt7zbtkFmTFm3sg5jpnB22GhS2GmqXQOICcD6BeDcJqx6wL92QLvCdsMnOSSPaAh9uc14BixZEHaN187OLJ5DAh1uQ5TAZ58jI5HgbYmlDVbukaLFOk5F1+1VaUrGPrTZUVl+nKSjr0G10Sew1QGNarxARbW7s3xERDY8HmbnSRDeRp2CaDBmjZHQT+8jaEZWrsn9emj14cUhERPPbcSXmgOnNJ6Pf5QIpKWrSp/aDlwsHBEREj5+0Yx8A7EKc9/xkHK8BuP0YxNYOlSKLNzf2SdSO2dYuPXp4nvn5i6vtxc/1yzMlWbOtXSKiXBk2cXG1TfXLs0UOF5jfjos5APwAHoAf4NskjA7I/TAKfoBjgB8AfgD4AVYdAH6ABxEAfoAHKQj8gBI9RYAfsGIAP0Cx2IEfUJKhxecoAj8gRQ/wAywoDX6Ao0gBPyDHc0sVAj/AjgPAD1CTwxYBOjcV/ADm5whZgB/gAOAHAPqdE/gBZvOziycQ8AOYAX6AoTZUVl+nKSjr0G10Sew1APwAOdngB6wxwA/wAOAHYBADYkWYE4JjMDweUP31K+fyZx8+LoqiQJH/99dyAPgBPAA/wLdJGB2Q+2EU/ADHAD8A/ADwA6w6APwADyIA/AAPUhD4ASV6igA/YMUAfoBisQM/oCRDi89RBH5Aih7gB1hQGvwAR5ECfkCO55YqBH6AHQeAH6Amhy0CdG4q+AHMzxGyAD/AAcAPAPQ7J/ADzOZnF08g4AcwA/wAQ22orL5OU1DWodvokthrAPgBcrLBD1hjgB/gAcAPwCAGAJ7gL596QQquNF12AAAAAElFTkSuQmCC" alt="BAR"> Triple BAR</div>
+        <div class="payout-multi">×7</div>
+      </div>
+      <div class="payout-row">
+        <div class="payout-sym"><img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjQXqSv0owAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAULSURBVHja7Z2/S1tRFMfPEw10a0cpKBhS2jVSHSqtS/4CQQc7VImLoG5F6OIihG5WyKLEDjoo+BeEgkocWiEdK4YIFcTRbsU4pIPe9L2b9+P+fLn3vXPAwZfk8fL93PM9597k5gFgYGBg9CwcWy/83ZvNNn3s+HTJQQA9EN5mEI6t4leqxa7H5wvb1kFwNIjE9fzj0yUh8Yfrc13P+Z3fsQ6C00vx3RAiXhspvq0QtAHwswg/q2ARnRa/cdAEAIDcdJYJgskw+nWJf5XNQ27kl+c5jctXMNSsB56jUi3CfGG7HfQYTzyeK8jGHB4r5MlsVktVngHkIt3iP19873nOdXkX7qp/PcIQYf2Ed4tObIeMfhJBWUAyISLrtGQED4R+XalFi0+OHWXzUHFlQZjwYV7fyaoQO3K/vlLd8QPRZgWhwFLjA/BgPaPBjxWewCxsCgmfm852ZQFLkHOGgahUi4EgrrJ513tjs9TYAPB4pKjwrLYjA4Jk49pl2aEHTW6EZPUoXJd3O8fvTOiC/Pzfz4Ymy+NtGeF1BKkTtI0cLX4P1YZAoGuaMTXAfZH0yDdB+KiMmCyPt6MgqIi+ON4kLf5wfc4I8WkQw/U5T7GlM9ZvYBkzD+AR3+R4gLDjyYQ90DeBU54B7i6BRfzGQdPzZw6EYmjjYAyAoA4oSvwgwdMGQVkGkA6IVXwbIg4Iyi0oKeLHBUEpgLWRRWnxZSZZNkLQ0oYmSfwgCGQpwhgAQcvISRCfdUnFiAywoddXmQU9BcCyCGdb0eWJoWZdailaZQZIpaNt9hNmu7yfiCm1INp+kjj6w2yIV3xtXRBGTAAuzmqB9pNk76ft9+KsJjT6lS9FJLX7ibKhm9a+WRMxntFvawE2eiaMEROAF68n2igh2ze2tWZAmvxf9axYuQWlqPvBGoAAMBAAAsDoDQCZ1gtbUYUZkMYWVGUrqtSCsAXFGoAAMBBA8gFgB6ROF6kMUNEB2V64ZTshZRaEHRDWAASAgQAQANaPHgDAAowWhAAwEAACwDrCH0I75R+/lAsARRzCXZqgBaEFYVgKII11QApA7dtPHMKSOqAF2ZYBg5kZbZ+GJWGzBq8+jujJS4crMPvsizLftl38vdtlWJ3a6Px/09p3lAJQLX4StyaJQHDiFD8N+8F4ITi6xU/jJjweCI4O8dO+85EHgqNKfBRdDELkYlyU+CLCf1w/N1a0z59eKjvXWHUFSocbHghMAFh7WRbxTRF7ITcgPDhEoPgN2MHMTJvOAicMgOjoN3GEswLwi63GPRcMWq8fhf9ZQANQ8su5jYOm5yJNDfeAEZ3DuAcXDUPknP1pED4IhuwsnsCQyS6pxTibxBe9VpbXyejQx5u6NoeJE8hQAKtTG7B3u5yYvnyrce+BkJvOdglNjqmyV3cBZq4BN619h6UVXcgNWFcDthr3AOvnsJAb6IhPF2fe98RaA/wmYswz4bHqSmLqQVytLT36uQAgBP3iRwKgIdT+fIXW6ttEdUc6JnSZ0glMPP0QKT4TAFEISQPB6vM84jMD8IMAAMwgbIXBM8HKlE4AALjE5wIA0L0Nk+wO5AFhGhyZWaxbeJ97ian9TDgIghuEChg2BBHdT3ge8YUAhIGgYSQBilvsMNF5hZcGEAUiCopfxAnKT1i/YPl5epkbRau+o7bUl7ZU3xxBVlhdomsDoAOKCaHzVujG3GO9F6BMvMc8BgYGRozxDxc+DNJJ7ZYVAAAAAElFTkSuQmCC" alt="Bell"> Triple Bell</div>
+        <div class="payout-multi">×5</div>
+      </div>
+      <div class="payout-row">
+        <div class="payout-sym"><img src="data:image/png;base64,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" alt="Cherry"> Triple Cherry</div>
+        <div class="payout-multi">×3</div>
+      </div>
+      <div class="payout-row">
+        <div class="payout-sym">⭐ WILD matches any symbol!</div>
+        <div class="payout-multi">BONUS</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════
+const SYMBOLS = [
+  { id: 0, name: 'Seven',  emoji: '7',  src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjM1MwojgAAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAPrSURBVHja7Z29ahtBFIVHQSS4SxsMKiQUUCuRygan0ROkCIQUITEpAsFtHkFFmmBQYWKRQo0KP4GaBOQqRK0gwi4EQq06IzVKEa2YHc3+79y5qzmn8drS7s7e794zd39YCwFBEARBEOSiSnlv8OzkcpNk379uPwOAheDvQUix7kEANgagNzwP/N779ncrx8kRRtlU8Ge1pqhXJ77vTO8bonI3DtxGGLQk0gDebMeYCk7M6kwFuZw3UTn4x5/e+j/s9sUqJOizWnO3rMIL0/S+4d+mBDlGtYXBSaKNEKJ0dnKZCELZVGntBX/7t5+1pi9AXtDr1Yl4+VVepxV/X9LyvNsXon20g9ILqbgkVmjKUo0A+J+9reDP2kfS7/7g6cAFad7tB4L3oMylfanVEgZHlZwocS2VDECeHYwuqFnWV4EeK5WiszBd0tSr3rZau33Uq5M9S7XSBXkA1MlXPfiswTVhi1lBr4YPsgUlnojLJg/YdsCDxqMDEVU57NvQIilOYoTNR3kmlpMAOFXwIzMdEEQGwMA1HADIcgYMWbYgCAAAwBVFnUEDgGsVgBaUGIDrLWjlbpz57l4uFeBiC6pchBMi5R0xzAH5TL6p7zkDgCXr8ZTpYtzf36Pt0nme2cR6Yl8NH8Tp03d72b9YD+gBZAm2dyuvEnXA25+6W4I2rKeisZ60wScD4N07lQevZFGkRsvxDojukRcq60k6blIAOjvxAp914PL6o+V4B4LKtvK2ntwBBD0dEBH4WAfx7PHrjW6bXlXobOuJ8jQEN+vxbSit1MDE3V+WgUftc7T8kbtFmcr+zG3oYj0oJQh8abEeZB70Yj0oBe3XRPCDev48gp+5AmxLrgYTwTed/YU+EaMIvunsLywAiuCbajsLD4Aq+BTZXzgAVMGnyv5CAaAMPlX2FwaALviHokJZkBx8k9lPZT+5XoqgyP4ImzAlY/ZTCACeOjcXxq+CTu8bYnZ1Ld4QZT97ALrsJ8x849lfmDmgc3MhKh8/iENUuUjZT2E/X159A4Cg7D80+2FrQSnuM+A8AN5/IABsZb8N/2ddAZazn8T/2QFwyftZV4AL3s8OgM3st+X/LCuAQfaT+T8bAC56P8sKcMn7C3EiBgAO2I/NCZhVBTCxH9IJGBbkugW53P2wqgAXux9YEABAzgOw3YJaBcBwAiZvQVlUgMsTMOYAAIAAAAAAAB2QqxXgegckBLNnQynegEL8fClPAM9fnLIJjjqWxe3AvQqw8e4fLpXAAgA3W0AFOAQd5wEAQJ+NnCyPTRvq6jxgHcDs6honYrbU6/xxfg6w9soyZm9ex3/3hiAIgiAIglzSP9j58CV778xtAAAAAElFTkSuQmCC',      payout: 10, weight: 5  },
+  { id: 1, name: 'Cherry', emoji: '🍒', src: 'data:image/png;base64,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', payout: 3,  weight: 40 },
+  { id: 2, name: 'Bell',   emoji: '🔔', src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjQXqSv0owAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAULSURBVHja7Z2/S1tRFMfPEw10a0cpKBhS2jVSHSqtS/4CQQc7VImLoG5F6OIihG5WyKLEDjoo+BeEgkocWiEdK4YIFcTRbsU4pIPe9L2b9+P+fLn3vXPAwZfk8fL93PM9597k5gFgYGBg9CwcWy/83ZvNNn3s+HTJQQA9EN5mEI6t4leqxa7H5wvb1kFwNIjE9fzj0yUh8Yfrc13P+Z3fsQ6C00vx3RAiXhspvq0QtAHwswg/q2ARnRa/cdAEAIDcdJYJgskw+nWJf5XNQ27kl+c5jctXMNSsB56jUi3CfGG7HfQYTzyeK8jGHB4r5MlsVktVngHkIt3iP19873nOdXkX7qp/PcIQYf2Ed4tObIeMfhJBWUAyISLrtGQED4R+XalFi0+OHWXzUHFlQZjwYV7fyaoQO3K/vlLd8QPRZgWhwFLjA/BgPaPBjxWewCxsCgmfm852ZQFLkHOGgahUi4EgrrJ513tjs9TYAPB4pKjwrLYjA4Jk49pl2aEHTW6EZPUoXJd3O8fvTOiC/Pzfz4Ymy+NtGeF1BKkTtI0cLX4P1YZAoGuaMTXAfZH0yDdB+KiMmCyPt6MgqIi+ON4kLf5wfc4I8WkQw/U5T7GlM9ZvYBkzD+AR3+R4gLDjyYQ90DeBU54B7i6BRfzGQdPzZw6EYmjjYAyAoA4oSvwgwdMGQVkGkA6IVXwbIg4Iyi0oKeLHBUEpgLWRRWnxZSZZNkLQ0oYmSfwgCGQpwhgAQcvISRCfdUnFiAywoddXmQU9BcCyCGdb0eWJoWZdailaZQZIpaNt9hNmu7yfiCm1INp+kjj6w2yIV3xtXRBGTAAuzmqB9pNk76ft9+KsJjT6lS9FJLX7ibKhm9a+WRMxntFvawE2eiaMEROAF68n2igh2ze2tWZAmvxf9axYuQWlqPvBGoAAMBAAAsDoDQCZ1gtbUYUZkMYWVGUrqtSCsAXFGoAAMBBA8gFgB6ROF6kMUNEB2V64ZTshZRaEHRDWAASAgQAQANaPHgDAAowWhAAwEAACwDrCH0I75R+/lAsARRzCXZqgBaEFYVgKII11QApA7dtPHMKSOqAF2ZYBg5kZbZ+GJWGzBq8+jujJS4crMPvsizLftl38vdtlWJ3a6Px/09p3lAJQLX4StyaJQHDiFD8N+8F4ITi6xU/jJjweCI4O8dO+85EHgqNKfBRdDELkYlyU+CLCf1w/N1a0z59eKjvXWHUFSocbHghMAFh7WRbxTRF7ITcgPDhEoPgN2MHMTJvOAicMgOjoN3GEswLwi63GPRcMWq8fhf9ZQANQ8su5jYOm5yJNDfeAEZ3DuAcXDUPknP1pED4IhuwsnsCQyS6pxTibxBe9VpbXyejQx5u6NoeJE8hQAKtTG7B3u5yYvnyrce+BkJvOdglNjqmyV3cBZq4BN619h6UVXcgNWFcDthr3AOvnsJAb6IhPF2fe98RaA/wmYswz4bHqSmLqQVytLT36uQAgBP3iRwKgIdT+fIXW6ttEdUc6JnSZ0glMPP0QKT4TAFEISQPB6vM84jMD8IMAAMwgbIXBM8HKlE4AALjE5wIA0L0Nk+wO5AFhGhyZWaxbeJ97ian9TDgIghuEChg2BBHdT3ge8YUAhIGgYSQBilvsMNF5hZcGEAUiCopfxAnKT1i/YPl5epkbRau+o7bUl7ZU3xxBVlhdomsDoAOKCaHzVujG3GO9F6BMvMc8BgYGRozxDxc+DNJJ7ZYVAAAAAElFTkSuQmCC',   payout: 5,  weight: 25 },
+  { id: 3, name: 'BAR',    emoji: 'B',  src: 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAGAAAABgCAYAAADimHc4AAAABmJLR0QA/wD/AP+gvaeTAAAACXBIWXMAAC4jAAAuIwF4pT92AAAAB3RJTUUH5QEGAjQgEZZRrAAAABl0RVh0Q29tbWVudABDcmVhdGVkIHdpdGggR0lNUFeBDhcAAAP6SURBVHja7Vs9axtBEB2Jw3VAlRshYhJwJewjjSKUwugHhBRugyLSBbVuUqVRa9IFxaRVYfIDRIoEOU2wQypDjE1Qo8rg2o3TZOW7y+lud293Z096r7KxdmdmZ+dr5VchInr29P0dAc7x9eRNpYpj4EUQ/eVo0seJOECvO0p3ABHR4bvPOCGLGLx9vjwCVBYWgY6TZeXn7c1tRxJVrltg8iCi+PXtulR2GHdArzuK5ThXt9GWHTK2FHGElQhodmrSTjDtKJONRLNTU7JFJ/qspaBmp8YWBabTkKwtOs73Yg7IOjCf05QJ56/kIFameSYgIvr9Y/rvV/eK97oj6RBXvYk29jVhy/15K8wBPgwtPkeR7kUKOBVXVVp0IzIyjiZ9Z1N9kSiO1YDpl5/epx6VNS6GMlU7kmdc9TXEk+nHVq0oOogVLfiBrueWKjQ8vTfiIMz8bNhq0On3P8ryet1R7t5CfnJ/lSgXDs9bk2WHMQe093akHSAUl1nT3ttJzdXJtVHHNjs1LX1U7VBZk5TDFgE6NzVsNWIGhK3Gf/Kitznt7zbtkFmTFm3sg5jpnB22GhS2GmqXQOICcD6BeDcJqx6wL92QLvCdsMnOSSPaAh9uc14BixZEHaN187OLJ5DAh1uQ5TAZ58jI5HgbYmlDVbukaLFOk5F1+1VaUrGPrTZUVl+nKSjr0G10Sew1QGNarxARbW7s3xERDY8HmbnSRDeRp2CaDBmjZHQT+8jaEZWrsn9emj14cUhERPPbcSXmgOnNJ6Pf5QIpKWrSp/aDlwsHBEREj5+0Yx8A7EKc9/xkHK8BuP0YxNYOlSKLNzf2SdSO2dYuPXp4nvn5i6vtxc/1yzMlWbOtXSKiXBk2cXG1TfXLs0UOF5jfjos5APwAHoAf4NskjA7I/TAKfoBjgB8AfgD4AVYdAH6ABxEAfoAHKQj8gBI9RYAfsGIAP0Cx2IEfUJKhxecoAj8gRQ/wAywoDX6Ao0gBPyDHc0sVAj/AjgPAD1CTwxYBOjcV/ADm5whZgB/gAOAHAPqdE/gBZvOziycQ8AOYAX6AoTZUVl+nKSjr0G10Sew1APwAOdngB6wxwA/wAOAHYBADYkWYE4JjMDweUP31K+fyZx8+LoqiQJH/99dyAPgBPAA/wLdJGB2Q+2EU/ADHAD8A/ADwA6w6APwADyIA/AAPUhD4ASV6igA/YMUAfoBisQM/oCRDi89RBH5Aih7gB1hQGvwAR5ECfkCO55YqBH6AHQeAH6Amhy0CdG4q+AHMzxGyAD/AAcAPAPQ7J/ADzOZnF08g4AcwA/wAQ22orL5OU1DWodvokthrAPgBcrLBD1hjgB/gAcAPwCAGAJ7gL596QQquNF12AAAAAElFTkSuQmCC',    payout: 7,  weight: 20 },
+  { id: 4, name: 'WILD',   emoji: '⭐', src: null,          payout: 0,  weight: 10 },
+];
+
+const TOTAL_WEIGHT = SYMBOLS.reduce((s, sym) => s + sym.weight, 0);
+const SYMBOL_HEIGHT = 150; // px
+const CELLS_PER_REEL = 6;  // visible strip height
+
+let balance = 1000;
+let bet = 10;
+let isSpinning = false;
+let results = [0, 0, 0]; // final symbol IDs for each reel
+
+// ═══════════════════════════════════════════════
+// RNG - Weighted random symbol picker
+// ═══════════════════════════════════════════════
+function pickSymbol() {
+  let roll = Math.random() * TOTAL_WEIGHT;
+  let cumulative = 0;
+  for (const sym of SYMBOLS) {
+    cumulative += sym.weight;
+    if (roll < cumulative) return sym.id;
+  }
+  return 1; // fallback: Cherry
+}
+
+// ═══════════════════════════════════════════════
+// REEL INITIALIZATION
+// ═══════════════════════════════════════════════
+function buildReel(trackId) {
+  const track = document.getElementById(trackId);
+  track.innerHTML = '';
+  for (let i = 0; i < CELLS_PER_REEL; i++) {
+    const cell = createSymbolCell(pickSymbol());
+    track.appendChild(cell);
+  }
+}
+
+function createSymbolCell(symbolId) {
+  const sym = SYMBOLS[symbolId];
+  const cell = document.createElement('div');
+  cell.className = 'symbol-cell' + (sym.name === 'WILD' ? ' wild' : '');
+  cell.dataset.symbolId = symbolId;
+
+  if (sym.src) {
+    const img = document.createElement('img');
+    img.src = sym.src;
+    img.alt = sym.name;
+    cell.appendChild(img);
+  } else {
+    // WILD: text star
+    cell.innerHTML = '<span style="font-size:72px;text-shadow:0 0 20px gold,0 0 40px gold;">⭐</span>';
+  }
+  return cell;
+}
+
+function initReels() {
+  buildReel('track0');
+  buildReel('track1');
+  buildReel('track2');
+}
+
+// ═══════════════════════════════════════════════
+// SPIN LOGIC
+// ═══════════════════════════════════════════════
+async function spin() {
+  if (isSpinning) return;
+  if (balance < bet) {
+    setMessage('Not enough coins! Reduce your bet.', 'lose');
+    return;
+  }
+
+  isSpinning = true;
+  balance -= bet;
+  updateUI();
+  setMessage('Spinning...', '');
+  document.getElementById('spinBtn').disabled = true;
+  document.getElementById('betDown').disabled = true;
+  document.getElementById('betUp').disabled = true;
+  document.getElementById('lastWinDisplay').textContent = '—';
+
+  // Pick results before spinning (pre-determined, like real slots)
+  results[0] = pickSymbol();
+  results[1] = pickSymbol();
+  results[2] = pickSymbol();
+
+  // Start all reels spinning
+  startReelSpin(0);
+  await delay(150);
+  startReelSpin(1);
+  await delay(150);
+  startReelSpin(2);
+
+  // Stop reels staggered (left → mid → right)
+  await delay(1400);
+  await stopReel(0, results[0]);
+  await delay(500);
+  await stopReel(1, results[1]);
+  await delay(500);
+  await stopReel(2, results[2]);
+
+  await delay(300);
+  evaluateResult();
+
+  isSpinning = false;
+  document.getElementById('spinBtn').disabled = false;
+  document.getElementById('betDown').disabled = false;
+  document.getElementById('betUp').disabled = false;
+}
+
+function startReelSpin(reelIndex) {
+  const track = document.getElementById('track' + reelIndex);
+  track.classList.add('spinning');
+  track.classList.remove('stopping');
+}
+
+function stopReel(reelIndex, targetSymbolId) {
+  return new Promise(resolve => {
+    const track = document.getElementById('track' + reelIndex);
+    const reel = document.getElementById('reel' + reelIndex);
+
+    // Rebuild reel strip so target symbol is in center
+    track.classList.remove('spinning');
+    track.innerHTML = '';
+
+    // Fill with random symbols above...
+    for (let i = 0; i < CELLS_PER_REEL - 1; i++) {
+      track.appendChild(createSymbolCell(pickSymbol()));
+    }
+    // ...and the target symbol in the visible center
+    const targetCell = createSymbolCell(targetSymbolId);
+    track.appendChild(targetCell);
+
+    // Add settling bounce class
+    reel.style.transition = 'transform 0.1s';
+
+    setTimeout(resolve, 600);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// WIN EVALUATION
+// ═══════════════════════════════════════════════
+function evaluateResult() {
+  const WILD_ID = 4;
+  let s = [...results];
+
+  // Resolve wilds
+  const nonWild = s.find(x => x !== WILD_ID);
+  if (nonWild === undefined) {
+    // All wilds = jackpot!
+    announceWin(0, true); // symbol 0 = Seven, jackpot
+    return;
+  }
+  const resolved = s.map(x => x === WILD_ID ? nonWild : x);
+
+  if (resolved[0] === resolved[1] && resolved[1] === resolved[2]) {
+    announceWin(resolved[0]);
+  } else {
+    setMessage('No match — try again!', 'lose');
+  }
+}
+
+function announceWin(symbolId, allWild = false) {
+  const sym = SYMBOLS[symbolId];
+  const multiplier = allWild ? 15 : sym.payout;
+  const winAmount = bet * multiplier;
+  balance += winAmount;
+
+  document.getElementById('lastWinDisplay').textContent = '+' + winAmount;
+  updateUI();
+
+  // Flash winning reels
+  for (let i = 0; i < 3; i++) {
+    document.getElementById('reel' + i).classList.add('win-flash');
+    setTimeout(() => document.getElementById('reel' + i).classList.remove('win-flash'), 1700);
+  }
+
+  setMessage('🎉 ' + (allWild ? 'JACKPOT!' : sym.name.toUpperCase() + ' WIN!') + ' +' + winAmount + ' COINS!', 'win');
+  showWinPopup(winAmount, allWild);
+  spawnConfetti();
+}
+
+// ═══════════════════════════════════════════════
+// BET CONTROLS
+// ═══════════════════════════════════════════════
+function changeBet(delta) {
+  const newBet = bet + delta;
+  if (newBet >= 10 && newBet <= 200) {
+    bet = newBet;
+    document.getElementById('betDisplay').textContent = bet;
+  }
+}
+
+// ═══════════════════════════════════════════════
+// UI HELPERS
+// ═══════════════════════════════════════════════
+function updateUI() {
+  document.getElementById('balanceDisplay').textContent = balance;
+}
+
+function setMessage(msg, type) {
+  const bar = document.getElementById('msgBar');
+  bar.textContent = msg;
+  bar.className = 'message-bar ' + (type || '');
+}
+
+function showWinPopup(amount, isJackpot) {
+  document.getElementById('winAmountText').textContent = '+' + amount + ' COINS' + (isJackpot ? ' 🎊' : '');
+  document.getElementById('winOverlay').classList.add('show');
+}
+
+function closeWinPopup() {
+  document.getElementById('winOverlay').classList.remove('show');
+}
+
+function spawnConfetti() {
+  const container = document.getElementById('confetti');
+  const colors = ['#FFD700','#FF6B6B','#4ECDC4','#45B7D1','#96CEB4','#FFEAA7','#DDA0DD'];
+  for (let i = 0; i < 80; i++) {
+    const piece = document.createElement('div');
+    piece.className = 'confetti-piece';
+    piece.style.left = Math.random() * 100 + 'vw';
+    piece.style.background = colors[Math.floor(Math.random() * colors.length)];
+    piece.style.animationDuration = (1.5 + Math.random() * 2) + 's';
+    piece.style.animationDelay = Math.random() * 0.5 + 's';
+    piece.style.width = piece.style.height = (6 + Math.random() * 10) + 'px';
+    piece.style.transform = 'rotate(' + Math.random() * 360 + 'deg)';
+    container.appendChild(piece);
+    setTimeout(() => piece.remove(), 4000);
+  }
+}
+
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+initReels();
+</script>
+</body>
+</html>
